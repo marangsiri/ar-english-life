@@ -1,0 +1,258 @@
+// UI Controller
+import { Camera } from './camera.js';
+import { Compositor, createLightMatcher } from './compositor.js';
+import { Character, STATES } from './character.js';
+import { createFaceTracker } from './tracking.js';
+
+const $ = s => document.querySelector(s);
+const LABELS = { idle: 'ยืนรอ', greeting: 'ทักทาย', speaking: 'พูด', listening: 'ฟัง', nodding: 'พยักหน้า', smiling: 'ยิ้ม', gesture: 'ท่าทาง', goodbye: 'ลา' };
+
+const camera = new Camera($('#cam'));
+const character = new Character();
+const pos = { cx: 0.74, bottom: 1, height: 0.68 }; // fractions of the screen
+let compositor, tracker, matchLight, raf = 0, lightTimer = 0, running = false, auto = true, subtitles = true, session = 0;
+let manifest = null, manifestLoaded = null, pickState = null;
+
+function notice(text) {
+  $('#notice').textContent = text || '';
+  $('#notice').hidden = !text;
+}
+
+/* ---------- character clips ---------- */
+async function loadManifest() {
+  try {
+    manifest = await (await fetch('data/asset-manifest.json')).json();
+  } catch {
+    notice('อ่านไฟล์ data/asset-manifest.json ไม่ได้');
+    return;
+  }
+  const ch = manifest.characters[0];
+  if (ch.puppet) {
+    await character.loadPuppet(ch.folder, ch.puppet, ch.clips).catch(() => notice('โหลดภาพตัวละครไม่ได้'));
+  }
+  await Promise.all(STATES.map(async s => {
+    const meta = ch.clips[s];
+    if (!meta?.available) return;
+    await character.load(s, ch.folder + meta.file, meta);
+  }));
+}
+
+function renderClipUI() {
+  $('#states').replaceChildren(...STATES.map(s => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (character.has(s) || character.puppet ? '' : ' empty') + (character.current === s ? ' on' : '');
+    b.textContent = LABELS[s];
+    b.onclick = () => character.has(s) || character.puppet ? character.play(s) : pick(s);
+    return b;
+  }));
+  $('#clipList').replaceChildren(...STATES.map(s => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.innerHTML = `<span>${LABELS[s]} (${s})</span><span>${character.has(s) ? '✅ เปลี่ยน' : '＋ เลือก'}</span>`;
+    b.onclick = () => pick(s);
+    return b;
+  }));
+  if (running && camera.active) {
+    notice(character.ready ? '' : 'ยังไม่มีคลิปคนจริงในระบบ · แตะปุ่มสถานะด้านล่าง เพื่อเลือกคลิปจอเขียวจากเครื่อง');
+  }
+  renderSubtitle();
+}
+
+function renderSubtitle() {
+  const m = character.meta();
+  const el = $('#subtitle');
+  el.hidden = !(subtitles && m?.line);
+  if (el.hidden) return;
+  el.textContent = m.line;
+  const th = document.createElement('small');
+  th.textContent = m.th || '';
+  el.append(th);
+}
+
+function pick(state) {
+  pickState = state;
+  $('#filePick').value = '';
+  $('#filePick').click();
+}
+
+$('#filePick').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const state = pickState;
+  const base = manifest?.characters[0].clips[state] || {};
+  const url = URL.createObjectURL(file);
+  // A picked clip keeps its own sound; subtitle comes from the manifest line.
+  const ok = await character.load(state, url, { line: base.line, th: base.th });
+  if (!ok) { URL.revokeObjectURL(url); notice('เปิดคลิปนี้ไม่ได้ ลองใช้ MP4 (H.264)'); return; }
+  character.clips[state].video.muted = false;
+  character.play(state);
+};
+
+/* ---------- drawing ---------- */
+function characterRect(frame) {
+  const sw = $('#stage').clientWidth, sh = $('#stage').clientHeight;
+  const h = pos.height;
+  const w = h * sh * (frame.width / frame.height) / sw;
+  return { x: pos.cx - w / 2, y: pos.bottom - h, w, h };
+}
+
+function loop() {
+  raf = requestAnimationFrame(loop);
+  compositor.resize();
+  const frame = character.frame();
+  const shadow = $('#shadow');
+  const prop = $('#prop'); // drink that belongs to the lines about size, here/to go, goodbye
+  prop.hidden = !(frame && ['speaking', 'gesture', 'goodbye'].includes(character.current));
+  if (!frame) { compositor.clear(); shadow.hidden = true; return; }
+  if (!frame.ready) return; // keep last frame
+  const r = characterRect(frame);
+  compositor.draw(frame.source, r, frame.key);
+  Object.assign(prop.style, { left: (r.x + r.w * 0.5) * 100 + '%', top: (r.y + r.h * 0.56) * 100 + '%', height: r.h * 17 + '%' });
+  // contact shadow only when the feet are visible on screen
+  shadow.hidden = pos.bottom > 0.97;
+  Object.assign(shadow.style, {
+    left: (r.x + r.w * 0.15) * 100 + '%', width: r.w * 70 + '%',
+    top: (pos.bottom - 0.025) * 100 + '%', height: '5%',
+  });
+}
+
+/* ---------- placement ---------- */
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function resizeChar(f) { pos.height = clamp(pos.height * f, 0.25, 1.3); }
+function place(cx) { pos.cx = cx; }
+
+function onFace(x) {
+  if (!auto || !camera.active) return;
+  const v = $('#cam'), stage = $('#stage');
+  // convert from camera pixels to screen position (object-fit: cover + mirror)
+  const scale = Math.max(stage.clientWidth / v.videoWidth, stage.clientHeight / v.videoHeight);
+  let sx = ((x - 0.5) * v.videoWidth * scale) / stage.clientWidth + 0.5;
+  if (camera.facing === 'user') sx = 1 - sx;
+  if (sx < 0.45) place(0.76);
+  else if (sx > 0.55) place(0.24);
+}
+
+const pointers = new Map();
+let lastPinch = 0;
+const touch = $('#touch');
+touch.onpointerdown = e => {
+  touch.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastPinch = 0;
+};
+touch.onpointermove = e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  auto = false;
+  if (pointers.size === 1) {
+    pos.cx = clamp(pos.cx + dx / touch.clientWidth, 0, 1);
+    pos.bottom = clamp(pos.bottom + dy / touch.clientHeight, 0.4, 1.3);
+  } else {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (lastPinch) resizeChar(d / lastPinch);
+    lastPinch = d;
+  }
+};
+touch.onpointerup = touch.onpointercancel = e => { pointers.delete(e.pointerId); lastPinch = 0; };
+
+$('#settings').onclick = e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  if (act === 'bigger') resizeChar(1.12);
+  if (act === 'smaller') resizeChar(1 / 1.12);
+  if (act === 'left') { auto = false; place(0.24); }
+  if (act === 'right') { auto = false; place(0.76); }
+  if (act === 'auto') { auto = true; pos.bottom = 1; }
+};
+$('#threshold').oninput = e => { if (compositor) compositor.threshold = +e.target.value; };
+$('#softness').oninput = e => { if (compositor) compositor.softness = +e.target.value; };
+
+/* ---------- session ---------- */
+async function startCamera() {
+  try {
+    await camera.start();
+    renderClipUI();
+  } catch (e) {
+    const msg = e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตกล้อง กรุณาอนุญาตในการตั้งค่าเบราว์เซอร์แล้วแตะ 📷'
+      : e.name === 'NotFoundError' ? 'ไม่พบกล้องบนอุปกรณ์นี้' : e.message;
+    notice(msg);
+  }
+}
+
+$('#start').onclick = async () => {
+  const id = ++session;
+  $('#home').hidden = true;
+  $('#ar').hidden = false;
+  character.unlock();
+  window.speechSynthesis?.speak(new SpeechSynthesisUtterance('')); // iOS: unlock voice inside the tap
+  try { compositor ||= new Compositor($('#stage')); } catch (e) { notice(e.message); return; }
+  running = true;
+  matchLight ||= createLightMatcher($('#cam'));
+  loop();
+  lightTimer = setInterval(() => { if (camera.active) compositor.light = matchLight(); }, 1000);
+  await startCamera();
+  await manifestLoaded;
+  if (id !== session) return;
+  renderClipUI();
+  character.play('greeting').then(ok => { if (!ok) character.rest(); });
+  const t = await createFaceTracker($('#cam'), onFace, s => { $('#status').textContent = s; });
+  if (id !== session) t?.stop(); else tracker = t;
+};
+
+$('#exit').onclick = () => {
+  session++;
+  running = false;
+  cancelAnimationFrame(raf);
+  clearInterval(lightTimer);
+  tracker?.stop();
+  tracker = null;
+  camera.stop();
+  character.pause();
+  notice('');
+  $('#settings').hidden = true;
+  $('#ar').hidden = true;
+  $('#home').hidden = false;
+};
+
+$('#camToggle').onclick = () => {
+  if (camera.active) { camera.stop(); notice('ปิดกล้องแล้ว · แตะ 📷 เพื่อเปิดอีกครั้ง'); }
+  else { notice(''); startCamera(); }
+};
+$('#flip').onclick = () => camera.flip().then(renderClipUI).catch(() => notice('สลับกล้องไม่ได้'));
+$('#replay').onclick = () => character.replay();
+$('#cc').onclick = () => { subtitles = !subtitles; renderSubtitle(); };
+$('#toggleSettings').onclick = () => { $('#settings').hidden = !$('#settings').hidden; };
+
+// Release the camera whenever the page is in the background.
+let resumeCamera = false;
+document.addEventListener('visibilitychange', () => {
+  if (!running) return;
+  if (document.hidden) { resumeCamera = camera.active; camera.stop(); character.pause(); }
+  else { if (resumeCamera) startCamera(); character.resume(); }
+});
+
+/* ---------- device check ---------- */
+const testVideo = document.createElement('video');
+const checks = [
+  ['หน้าเว็บเป็น HTTPS (หรือ localhost)', window.isSecureContext],
+  ['กล้อง (getUserMedia)', !!navigator.mediaDevices?.getUserMedia],
+  ['WebGL (ซ้อนตัวละคร)', !!document.createElement('canvas').getContext('webgl')],
+  ['เล่น MP4 H.264', !!testVideo.canPlayType('video/mp4; codecs="avc1.42E01E"')],
+  ['ถอดเสียงพูด (ใช้ใน Phase 2)', !!(window.SpeechRecognition || window.webkitSpeechRecognition)],
+  ['เสียงสังเคราะห์', 'speechSynthesis' in window],
+];
+$('#support ul').replaceChildren(...checks.map(([name, ok]) => {
+  const li = document.createElement('li');
+  li.textContent = (ok ? '✅ ' : '❌ ') + name;
+  return li;
+}));
+
+character.onChange = () => { if (running) renderClipUI(); };
+manifestLoaded = loadManifest();
+
+const hideLoading = () => $('#loading').classList.add('done');
+if (document.readyState === 'complete') hideLoading(); else window.addEventListener('load', hideLoading);
+setTimeout(hideLoading, 4000);
