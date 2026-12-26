@@ -1,0 +1,31 @@
+{
+  "scenarios": [
+    {
+      "id": "coffee",
+      "title": "Ordering Coffee",
+      "turns": [
+        { "state": "greeting", "line": "Good morning! What would you like to order?", "th": "สวัสดีตอนเช้าค่ะ รับอะไรดีคะ",
+          "keywords": ["latte", "coffee", "americano", "cappuccino", "mocha", "espresso", "tea", "cocoa", "chocolate"],
+          "answers": ["I'd like an iced latte, please.", "An iced latte, please.", "Can I have a coffee, please?", "Latte, please."],
+          "task": "สั่งเครื่องดื่ม", "vocab": ["I'd like … = ฉันขอ…", "iced = เย็น"] },
+        { "state": "speaking", "line": "What size would you like?", "th": "รับแก้วขนาดไหนดีคะ",
+          "keywords": ["small", "medium", "large", "regular"],
+          "answers": ["Medium, please.", "A large one, please.", "Small size, please.", "I'd like a medium, please."],
+          "task": "บอกขนาดแก้ว", "vocab": ["small / medium / large = เล็ก / กลาง / ใหญ่"] },
+        { "state": "speaking", "line": "How sweet would you like it?", "th": "รับความหวานระดับไหนดีคะ",
+          "keywords": ["sweet", "sugar", "normal", "half", "percent"],
+          "answers": ["Less sweet, please.", "Normal sweetness, please.", "No sugar, please.", "Half sweet, please."],
+          "task": "บอกระดับความหวาน", "vocab": ["less sweet = หวานน้อย", "no sugar = ไม่ใส่น้ำตาล"] },
+        { "state": "gesture", "line": "For here or to go?", "th": "ทานที่นี่หรือกลับบ้านคะ",
+          "keywords": ["here", "to go", "take away", "takeaway", "take out"],
+          "answers": ["To go, please.", "For here, please.", "Take away, please."],
+          "task": "บอกว่าทานที่นี่หรือกลับบ้าน", "vocab": ["for here = ทานที่ร้าน", "to go = กลับบ้าน"] },
+        { "state": "speaking", "line": "That's sixty-five baht altogether.", "th": "ทั้งหมด 65 บาทค่ะ",
+          "keywords": ["here you are", "here you go", "thank", "thanks"],
+          "answers": ["Here you are. Thank you.", "Here you go.", "Thank you."],
+          "task": "จ่ายเงินและขอบคุณ", "vocab": ["altogether = รวมทั้งหมด", "Here you are. = นี่ค่ะ/ครับ"] },
+        { "state": "goodbye", "line": "Here you are. Have a nice day!", "th": "ได้แล้วค่ะ ขอให้เป็นวันที่ดีนะคะ" }
+      ]
+    }
+  ]
+}
