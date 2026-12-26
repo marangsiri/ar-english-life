@@ -37,7 +37,7 @@
     </section>
 
     <ol class="steps">
-      <li><i>1</i>เปิดกล้อง</li><li><i>2</i>เพื่อนมายืนข้างเรา</li><li><i>3</i>ฟังประโยคอังกฤษ</li>
+      <li><i>1</i>เปิดกล้อง</li><li><i>2</i>เพื่อนมายืนข้างเรา</li><li><i>3</i>พูดตอบ รับคะแนน</li>
     </ol>
 
     <h2>ภารกิจต่อไป</h2>
@@ -55,7 +55,7 @@
       <li class="c2"><img src="assets/ui/m12.jpg" alt="" loading="lazy" width="360" height="360"><b>แจ้งปัญหา</b><small>Reporting a Problem</small><em>เร็ว ๆ นี้</em></li>
     </ul>
 
-    <p class="privacy">ระบบจะขอใช้กล้อง · ภาพและเสียงไม่ถูกบันทึกหรือส่งออกไปไหน<br>รุ่นนี้ยังไม่ใช้ไมโครโฟน · ตัวละครเป็นคนสมมติที่สร้างด้วย AI</p>
+    <p class="privacy">ใช้กล้องและไมโครโฟน · แอปไม่บันทึกภาพหรือเสียง<br>การถอดเสียงของเบราว์เซอร์อาจส่งเสียงไปประมวลผลที่ Apple หรือ Google<br>ตัวละครเป็นคนสมมติที่สร้างด้วย AI</p>
     <details class="card" id="support"><summary>ตรวจความพร้อมของอุปกรณ์</summary><ul></ul></details>
   </div>
 </main>
@@ -74,7 +74,20 @@
   </header>
 
   <p id="notice" class="notice" hidden></p>
-  <p id="subtitle" class="subtitle" hidden></p>
+  <div id="subtitle" class="subtitle" hidden>
+    <p id="npc"></p><small id="npcTh"></small>
+    <p id="heard" hidden></p>
+    <form id="typed" hidden><input id="typedText" autocomplete="off" placeholder="พิมพ์คำตอบภาษาอังกฤษ"><button class="btn">ส่ง</button></form>
+  </div>
+
+  <div id="consent" class="sheet" hidden>
+    <b>ก่อนใช้ไมโครโฟน</b>
+    <p>แอปนี้ไม่บันทึกเสียง แต่ระบบถอดเสียงของเบราว์เซอร์อาจส่งเสียงไปประมวลผลที่ Apple หรือ Google เพื่อแปลงเป็นข้อความ</p>
+    <button class="btn primary" id="micOk">🎤 เข้าใจแล้ว ใช้ไมค์</button>
+    <button class="btn" id="micNo">⌨️ พิมพ์ตอบแทน</button>
+  </div>
+
+  <div id="result" class="sheet" hidden></div>
 
   <aside id="settings" hidden>
     <b>ปรับตัวละคร</b>
@@ -96,11 +109,14 @@
   </aside>
 
   <footer>
-    <div id="states"></div>
+    <p id="turnTip" hidden></p>
     <div class="row">
       <button class="btn round" id="camToggle" aria-label="เปิดปิดกล้อง">📷</button>
       <button class="btn round" id="flip" aria-label="สลับกล้องหน้าหลัง">🔄</button>
-      <button class="btn round" id="replay" aria-label="เล่นซ้ำ">🔁</button>
+      <button class="btn round" id="replay" aria-label="ฟังอีกครั้ง">🔁</button>
+      <button class="btn round" id="mic" aria-label="พูดตอบ" disabled>🎤</button>
+      <button class="btn round" id="hint" aria-label="ตัวอย่างคำตอบ">💡</button>
+      <button class="btn round" id="skip" aria-label="ข้ามข้อนี้">⏭️</button>
       <button class="btn round" id="cc" aria-label="เปิดปิดคำบรรยาย">💬</button>
     </div>
   </footer>
