@@ -1,0 +1,21 @@
+{
+  "characters": [
+    {
+      "id": "barista",
+      "name": "Coffee shop barista",
+      "look": "คนจริง ผู้ใหญ่ ชุดพนักงานร้านกาแฟ ผ้ากันเปื้อนสีครีมหรือน้ำตาล (ห้ามสีเขียว) ถ่ายครึ่งตัวถึงเหนือเข่า มองตรงเข้ากล้อง",
+      "folder": "assets/characters/barista/",
+      "puppet": { "note": "ภาพคนสมมติที่ AI สร้าง ใช้ชั่วคราวจนกว่าจะมีคลิปจริง", "base": "base.jpg", "open": "open.png", "openAt": [455, 280], "blink": "blink.png", "blinkAt": [415, 185] },
+      "clips": {
+        "idle":      { "file": "idle.mp4",      "available": false, "seconds": "5-8", "action": "ยืนรออย่างเป็นธรรมชาติ หายใจ กะพริบตา ท่าเริ่มกับท่าจบเหมือนกันเพื่อวนซ้ำ" },
+        "greeting":  { "file": "greeting.mp4",  "available": false, "seconds": "3-5", "action": "ยิ้ม ยกมือทักเล็กน้อย แล้วถาม", "line": "Good morning! What would you like to order?", "th": "สวัสดีตอนเช้าค่ะ รับอะไรดีคะ" },
+        "speaking":  { "file": "speaking.mp4",  "available": false, "seconds": "3-4", "action": "ถามขนาดแก้ว มองผู้เล่น", "line": "What size would you like?", "th": "รับแก้วขนาดไหนดีคะ" },
+        "listening": { "file": "listening.mp4", "available": false, "seconds": "5-8", "action": "ตั้งใจฟัง เอียงตัวเข้าหาเล็กน้อย ปากปิด วนซ้ำได้" },
+        "nodding":   { "file": "nodding.mp4",   "available": false, "seconds": "2",   "action": "พยักหน้ารับ 1-2 ครั้ง" },
+        "smiling":   { "file": "smiling.mp4",   "available": false, "seconds": "2-3", "action": "ยิ้มกว้างอย่างเป็นธรรมชาติ" },
+        "gesture":   { "file": "gesture.mp4",   "available": false, "seconds": "3-4", "action": "ผายมือไปที่เมนู แล้วถาม", "line": "For here or to go?", "th": "ทานที่นี่หรือกลับบ้านคะ" },
+        "goodbye":   { "file": "goodbye.mp4",   "available": false, "seconds": "3-4", "action": "ส่งแก้ว ยิ้ม โบกมือ", "line": "Here you are. Have a nice day!", "th": "ได้แล้วค่ะ ขอให้เป็นวันที่ดีนะคะ" }
+      }
+    }
+  ]
+}
